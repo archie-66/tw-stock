@@ -1,0 +1,11 @@
+name: debug-twse
+on: workflow_dispatch
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261201&type=ALLBUT0999&response=json" "https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20261201&response=json" "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"; do
+            echo "== $u"; curl -sS -m 30 -D - -o /tmp/b -A "Mozilla/5.0" "$u" | head -15; head -c 300 /tmp/b; echo
+            echo "-- follow:"; curl -sSL -m 30 -o /tmp/c -w "%{http_code} %{url_effective}\n" -A "Mozilla/5.0" "$u"; head -c 300 /tmp/c; echo
+          done
