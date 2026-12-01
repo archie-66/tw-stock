@@ -117,6 +117,8 @@ def get_otc(now):
         code = str(code).strip(); c = num(close)
         if not code or c is None or not re.match(r"^[0-9A-Z]{4,6}$", code):
             return
+        if re.match(r"^7\d{5}$", code):   # 上櫃權證（7 開頭六碼），不是股票
+            return
         d = num(chg) or 0.0
         if isinstance(chg, str) and chg.strip().startswith("-"):
             d = -abs(d)
