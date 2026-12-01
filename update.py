@@ -13,7 +13,7 @@ DATA_FILE = "data.json"
 KEEP = 20
 
 
-def get(url, tries=3):
+def get(url, tries=4):
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers=UA)
@@ -21,7 +21,7 @@ def get(url, tries=3):
                 return json.loads(r.read().decode("utf-8"))
         except Exception as e:  # noqa
             print(f"retry {i+1}: {url} -> {e}")
-            time.sleep(5 * (i + 1))
+            time.sleep(10 * (i + 1))
     return None
 
 

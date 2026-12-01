@@ -48,7 +48,7 @@ jobs:
           except Exception: d={}
           if d.get('date')==today and d.get('complete'): print('DONE')
           elif m>=18*60: print('DONE')
-          elif m>=15*60 and d.get('date')!=today: print('DONE')
+          elif m>=17*60+30 and d.get('date')!=today: print('DONE')
           else: print('WAIT')")
             echo "第 $i 次檢查：$STATE"
             [ "$STATE" = "DONE" ] && break
