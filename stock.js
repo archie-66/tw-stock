@@ -111,6 +111,7 @@ function closeStock(){$("sd").classList.remove("show");document.body.classList.r
 $("sdClose").onclick=closeStock;
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&cur)closeStock()});
 document.querySelectorAll("#sdRange button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#sdRange button").forEach(x=>x.classList.toggle("on",x===b));range=+b.dataset.r;drawK()});
+$("sdBt").onclick=e=>{e.stopPropagation();const c=cur;closeStock();setTimeout(()=>window.btOpen&&btOpen(c),250)};
 $("sdSim").onclick=e=>{e.stopPropagation();const c=cur;closeStock();setTimeout(()=>window.simPick&&simPick(c,"buy"),250)};
 // 往下拉關閉
 let sy=null;$("sdGrab").addEventListener("touchstart",e=>{sy=e.touches[0].clientY},{passive:true});
