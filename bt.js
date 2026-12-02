@@ -26,6 +26,7 @@ const STRATS={
   dip:{zh:"逢低買、逢高賣",en:"Buy dips, sell rips",dz:"股價比 20 日均線低 5% 以上就買進；比 20 日均線高 5% 以上就賣出。",de:"Buy when the price is 5%+ below its 20-day average; sell when it is 5%+ above."}
 };
 const name=c=>{const s=window.D&&D.stocks.find(x=>x[0]===c);return s?s[1]:c};
+const P2=v=>+(+v).toFixed(2);
 const dfmt=d=>`${d.slice(0,4)}/${d.slice(4,6)}/${d.slice(6)}`;
 
 function fee(amt,sh){return amt<=0?0:Math.max(sh%1000===0&&sh>0?20:1,Math.round(amt*FEE))}
@@ -69,12 +70,15 @@ function run(code,px,dt,ex,opt){
   return {eq,trades,final,invested,fees,taxes,divs,mdd,mddI,sh:held,exitCost,wins,sells:sells.length,ret:invested>0?(final-invested)/invested:0};
 }
 
-/* 價格整理：取期間、補 null */
-function cut(arr,per){
+/* 價格整理：取期間、補 null，並把股票分割、減資造成的跳空換算掉 */
+function cut(arr,per,code){
   let s=Math.max(0,arr.length-per);while(s<arr.length&&arr[s]==null)s++;
-  const px=[],dt=[];let last=null;
-  for(let i=s;i<arr.length;i++){const v=arr[i]!=null?arr[i]:last;if(v==null)continue;last=v;px.push(v);dt.push(dates[i])}
-  return {px,dt,firstAvail:s};
+  const raw=[],dt=[];let last=null;
+  for(let i=s;i<arr.length;i++){const v=arr[i]!=null?arr[i]:last;if(v==null)continue;last=v;raw.push(v);dt.push(dates[i])}
+  // 一天跳超過漲跌幅（例如 0050 在 2025/6 一拆四）不是真的漲跌，往前換算成現在的單位；除權息那天另外處理
+  const ex=new Set(((exAll||{})[code]||[]).map(e=>e[0])),px=raw.slice();let F=1,splits=0;
+  for(let i=raw.length-1;i>0;i--){const r=raw[i]/raw[i-1];if(!ex.has(dt[i])&&(r<0.88||r>1.12)){F*=r;splits++}px[i-1]=+(raw[i-1]*F).toFixed(4)}
+  return {px,dt,firstAvail:s,splits};
 }
 
 /* 畫圖：資產曲線（策略 vs 0050）＋價格與買賣點 */
@@ -118,12 +122,12 @@ async function go(){
   try{
     const [a,b,ex,exB]=await Promise.all([series(ST.code),series("0050"),exOf(ST.code),exOf("0050")]);
     if(!a||a.filter(v=>v!=null).length<20){$("btOut").innerHTML=`<p class="hint">${t("這檔股票的歷史資料太少（可能是新上市），沒辦法回測。","Not enough history for this stock (maybe newly listed).")}</p>`;return}
-    const per=PER[ST.per][0],A=cut(a,per);
+    const per=PER[ST.per][0],A=cut(a,per,ST.code);
     const optA={strat:ST.strat,cap:ST.cap,dca:ST.dca,ma:ST.ma,div:ST.div};
     const r=run(ST.code,A.px,A.dt,ex,optA);
     // 對照組：同期間、同樣的錢，用 0050 買進持有（定期定額就用 0050 定期定額）
     let rb=null;
-    if(b){const bi=b.map((v,i)=>i>=A.firstAvail?v:null),B=cut(bi,9999);if(B.px.length>5)rb=run("0050",B.px,B.dt,exB,{strat:ST.strat==="dca"?"dca":"hold",cap:ST.cap,dca:ST.dca,div:ST.div})}
+    if(b){const bi=b.map((v,i)=>i>=A.firstAvail?v:null),B=cut(bi,9999,"0050");if(B.px.length>5)rb=run("0050",B.px,B.dt,exB,{strat:ST.strat==="dca"?"dca":"hold",cap:ST.cap,dca:ST.dca,div:ST.div})}
     render(r,rb,A);
   }catch(e){console.error(e);$("btOut").innerHTML=`<p class="hint">${t("回測資料還在準備中，晚一點再試試。","Backtest data is still being prepared. Please try again later.")}</p>`}
   finally{btn.disabled=false;btn.textContent=t("開始回測","Run backtest")}
@@ -138,8 +142,9 @@ function render(r,rb,A){
   const same=ST.code==="0050"&&(ST.strat==="hold"||ST.strat==="dca");
   const vs=rb?(same?"":t(`同期 0050 ${ST.strat==="dca"?"定期定額":"買進持有"}：<b class="${cls(rb.ret)}">${pct(rb.ret)}</b>`,`0050 ${ST.strat==="dca"?"monthly":"buy & hold"}: <b class="${cls(rb.ret)}">${pct(rb.ret)}</b>`)):"";
   // 白話說明
-  let story=t(`這段期間（${dfmt(first)}～${dfmt(last)}，${days} 個交易日），${nm} 的股價從 ${A.px[0]} 元${pxChg>=0?"漲":"跌"}到 ${A.px[days-1]} 元（${pct(pxChg)}）。`,
-              `From ${dfmt(first)} to ${dfmt(last)} (${days} trading days), ${nm} went from NT$${A.px[0]} to NT$${A.px[days-1]} (${pct(pxChg)}).`);
+  let story=t(`這段期間（${dfmt(first)}～${dfmt(last)}，${days} 個交易日），${nm} 的股價從 ${P2(A.px[0])} 元${pxChg>=0?"漲":"跌"}到 ${P2(A.px[days-1])} 元（${pct(pxChg)}）。`,
+              `From ${dfmt(first)} to ${dfmt(last)} (${days} trading days), ${nm} went from NT$${P2(A.px[0])} to NT$${P2(A.px[days-1])} (${pct(pxChg)}).`);
+  if(A.splits)story+=t(`（這段期間有股票分割或減資，前面的股價已經換算成現在的單位。）`,` (A stock split or capital change happened in this period, so earlier prices are converted to today's units.)`);
   if(ST.strat==="hold")story+=t(`一開始全部買進、抱到最後，`,` Buying on day one and holding, `);
   if(ST.strat==="dca")story+=t(`每個月投入 ${money(ST.dca)} 元，總共投入 ${money(r.invested)} 元，`,` Investing NT$${money(ST.dca)} a month (NT$${money(r.invested)} in total), `);
   if(ST.strat==="ma"||ST.strat==="dip")story+=r.trades.length?t(`策略一共買 ${r.trades.filter(x=>x.side==="buy").length} 次、賣 ${r.sells} 次${r.sells?`，賣出的 ${r.sells} 次裡有 ${r.wins} 次賺錢`:""}，`,` The strategy bought ${r.trades.filter(x=>x.side==="buy").length} times and sold ${r.sells} times${r.sells?` (${r.wins} of the sells made money)`:""}, `):t(`這段期間訊號一次都沒出現，所以一直拿著現金，`,` No signal appeared, so it stayed in cash, `);
@@ -171,11 +176,12 @@ function render(r,rb,A){
     ${marks.length?`<h3 class="bth">${t("股價和買賣點","Price and trades")}</h3><div class="btleg"><span><b class="up">▲</b> ${t("買進","Buy")}</span><span><b class="down">▼</b> ${t("賣出","Sell")}</span></div><svg id="btPx" class="btsvg" viewBox="0 0 340 170" preserveAspectRatio="none"></svg>`:""}
     <div class="tip" style="margin-top:12px">${story}</div>
     ${r.sh>0&&ST.strat!=="hold"&&ST.strat!=="dca"?`<p class="sub">${t(`最後還持有 ${money(r.sh)} 股沒賣，上面的資產是用最後一天收盤價算的市值（真的賣掉還要付約 ${money(r.exitCost)} 元手續費和稅）。`,`Still holding ${money(r.sh)} shares at the end, valued at the last close (selling would cost about NT$${money(r.exitCost)} in fees and tax).`)}</p>`:""}
-    ${trs.length?`<details class="btlog"><summary>${t("交易明細","Trade list")}（${r.trades.filter(x=>x.why!=="dca").length}）</summary>${trs.map(x=>`<div class="btrow"><span>${dfmt(A.dt[x.i])}</span><b class="${x.side==="buy"?"up":"down"}">${x.side==="buy"?t("買","Buy"):t("賣","Sell")}</b><span>${money(x.q)} ${t("股","sh")} @ ${x.p}</span>${x.pl!=null?`<span class="${cls(x.pl)}">${x.pl>0?"+":""}${money(x.pl)}</span>`:"<span></span>"}</div>`).join("")}</details>`:""}
+    ${trs.length?`<details class="btlog"><summary>${t("交易明細","Trade list")}（${r.trades.filter(x=>x.why!=="dca").length}）</summary>${trs.map(x=>`<div class="btrow"><span>${dfmt(A.dt[x.i])}</span><b class="${x.side==="buy"?"up":"down"}">${x.side==="buy"?t("買","Buy"):t("賣","Sell")}</b><span>${money(x.q)} ${t("股","sh")} @ ${P2(x.p)}</span>${x.pl!=null?`<span class="${cls(x.pl)}">${x.pl>0?"+":""}${money(x.pl)}</span>`:"<span></span>"}</div>`).join("")}</details>`:""}
     <details class="btlog"><summary>${t("回測的限制，一定要看","Limits of backtesting")}</summary><ul class="btlim">
       <li>${t("過去賺錢的方法，未來不一定有用。回測只是幫你理解策略的「個性」。","What worked in the past may not work in the future. A backtest shows a strategy's behavior, not a promise.")}</li>
       <li>${t("假設訊號出現的隔天用收盤價成交，真實交易可能買不到這個價格。","Assumes trades fill at the next day's close; real fills can differ.")}</li>
       <li>${t("已扣手續費和證交稅；股利假設直接再投入，沒有扣二代健保補充保費。","Includes fees and transaction tax. Dividends are assumed reinvested, without the health-insurance surcharge.")}</li>
+      <li>${t("股票分割、減資造成的價格跳空已自動換算，不會被當成大跌或大漲。","Price jumps from splits or capital changes are adjusted, not counted as real moves.")}</li>
       <li>${t("只有大約最近 2 年的資料，期間太短的結果參考就好。","Only about 2 years of data, so short-period results are rough.")}</li>
     </ul></details>
     <div class="row2" style="margin-top:10px"><button class="btn ghost" id="btSim">${t("去模擬交易練習這檔","Practice this stock")}</button></div>`;

@@ -1,6 +1,8 @@
 /* 更新後跳出「新功能」說明。每次改版就在 NEWS 最上面加一筆（id 要是新的）。 */
 (function(){
 const NEWS=[
+ {id:"2026-12-02",zh:["新功能「回測」：在模擬頁切到「回測」，或在個股頁按「回測這檔」","用近 2 年的真實股價，試試買進持有、定期定額、均線交叉、逢低買逢高賣，看結果跟 0050 比起來如何","會扣手續費和稅、把股利算進去，股票分割也會自動換算"],
+  en:["New: Backtest. Switch to \"Backtest\" on the Practice page, or tap \"Backtest this\" on a stock page","Try buy & hold, monthly investing, MA crossover or buy-the-dip on 2 years of real prices and compare with 0050","Fees, tax and dividends are included, and stock splits are adjusted"]},
  {id:"2026-11-19d",zh:["新的開啟畫面：依外觀風格換動畫（K 棒、手裏劍、咒力球），進度條跟著真的載入走","每次打開會給一則新手小知識；網路不穩時可以重試或先進去看"],
   en:["New start screen: animation matches your look (candles, shuriken, cursed orb) and the bar follows real loading","A beginner tip each time you open the app; retry or continue if the connection is slow"]},
  {id:"2026-11-19c",zh:["外觀新增「咒術」風格：深夜紫配色、咒力光點，點畫面會有漣漪（設定 → 外觀）"],
