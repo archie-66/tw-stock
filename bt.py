@@ -135,6 +135,16 @@ def add_today(today, stocks):
         merge_ex(fetch_ex(now - timedelta(days=10), now + timedelta(days=1)), dates[0])
 
 
+def checkpoint(k):
+    """在 GitHub 上跑時，每補一段就先存起來，就算時間到被中斷也不會全部白做。"""
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return
+    import subprocess as sp
+    sp.run("git add bt && git commit -q -m '回補回測資料（進度 %d 天）' && "
+           "for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && break; sleep 15; done" % k,
+           shell=True)
+
+
 def backfill(n):
     cols = load_cols()
     have = sorted(d for d in cols if cols[d])
@@ -158,8 +168,9 @@ def backfill(n):
         put(cols, ymd, listed + otc)
         k = len([d for d in cols if cols[d]])
         print("回補", ymd, len(listed), len(otc), f"({k}/{n})")
-        if k % 50 == 0:
+        if k % 40 == 0:
             save_cols(cols)
+            checkpoint(k)
     save_cols(cols)
     dates = load("bt/dates.json", [])
     if dates:

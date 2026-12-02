@@ -19,9 +19,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: 回補
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python bt.py
         env:
           BT_BACKFILL: ${{ github.event.inputs.days }}
-        run: python bt.py
       - name: 存檔
         run: |
           git config user.name "github-actions[bot]"
