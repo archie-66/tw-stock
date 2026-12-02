@@ -181,6 +181,12 @@ def main():
         return
     today = d["date"]
     add_days({today: d["stocks"]})
+    if d.get("complete") and os.path.exists("bt/dates.json"):
+        try:
+            import bt
+            bt.add_today(today, d["stocks"])
+        except Exception as e:  # noqa
+            print("回測資料更新失敗：", e)
     info = load("info.json", {})
     if not info.get("updated") or (datetime.now(TW) - datetime.strptime(info["updated"], "%Y-%m-%d").replace(tzinfo=TW)).days >= 7:
         fetch_info()

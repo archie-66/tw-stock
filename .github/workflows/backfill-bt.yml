@@ -1,0 +1,31 @@
+name: 回補回測資料
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "要回補幾個交易日（最多 500）"
+        default: "500"
+concurrency:
+  group: backfill-bt
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 回補
+        env:
+          BT_BACKFILL: ${{ github.event.inputs.days }}
+        run: python bt.py
+      - name: 存檔
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add bt
+          git commit -q -m "回補回測資料 $(TZ=Asia/Taipei date '+%F %H:%M')" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && break; sleep 20; done
