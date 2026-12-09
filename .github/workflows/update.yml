@@ -4,6 +4,8 @@ on:
   schedule:
     # 台北時間 13:37～17:52 每 15 分鐘（週一～五）。GitHub 常常會漏跑排程，
     # 所以只要有任何一次啟動，它就會自己每 5 分鐘再檢查，直到當天資料完整為止。
+    # 早班：GitHub 排程常常晚好幾個小時才啟動，所以早上先排一個，開跑後自己等到 13:35 再抓
+    - cron: "7 1 * * 1-5"
     - cron: "37,52 5 * * 1-5"
     - cron: "7,22,37,52 6-9 * * 1-5"
     - cron: "13 10,11,13 * * 1-5"   # 備援：GitHub 前面的排程沒跑時，晚上再補一次
@@ -24,12 +26,17 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 還沒收盤就先等（早班用）
+        run: |
+          NOW=$(TZ=Asia/Taipei date +%s); OPEN=$(TZ=Asia/Taipei date -d "13:35" +%s)
+          H=$((10#$(TZ=Asia/Taipei date +%H)))
+          if [ $H -ge 9 ] && [ $NOW -lt $OPEN ]; then echo "等到 13:35（$(( (OPEN-NOW)/60 )) 分鐘）"; sleep $((OPEN-NOW)); fi
       - name: 抓證交所資料（每 5 分鐘一次，直到完整）
         run: |
           git config user.name "stock-bot"
@@ -48,7 +55,7 @@ jobs:
           try: d=json.load(open('data.json'))
           except Exception: d={}
           if d.get('date')==today and d.get('complete'): print('DONE')
-          elif m>=18*60: print('DONE')
+          elif m>=18*60 or m<9*60: print('DONE')
           elif m>=17*60+30 and d.get('date')!=today: print('DONE')
           else: print('WAIT')")
             echo "第 $i 次檢查：$STATE"
