@@ -36,7 +36,7 @@ jobs:
         run: |
           NOW=$(TZ=Asia/Taipei date +%s); OPEN=$(TZ=Asia/Taipei date -d "13:35" +%s)
           H=$((10#$(TZ=Asia/Taipei date +%H)))
-          if [ $H -ge 9 ] && [ $NOW -lt $OPEN ]; then echo "等到 13:35（$(( (OPEN-NOW)/60 )) 分鐘）"; sleep $((OPEN-NOW)); fi
+          if [ $H -ge 6 ] && [ $NOW -lt $OPEN ]; then echo "等到 13:35（$(( (OPEN-NOW)/60 )) 分鐘）"; sleep $((OPEN-NOW)); fi
       - name: 抓證交所資料（每 5 分鐘一次，直到完整）
         run: |
           git config user.name "stock-bot"
